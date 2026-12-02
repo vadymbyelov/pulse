@@ -7,4 +7,4 @@ scrape_configs:
     metrics_path: /metrics
     file_sd_configs:
       - files:
-          - /etc/prometheus/discovery/targets.json
+          - /etc/prometheus/pulse-targets.json

@@ -34,21 +34,24 @@ import (
 	"pulse/web"
 )
 
-// Server holds application dependencies and HTTP configuration. Only the auth
-// attempt map is mutated here; mu protects it across concurrent requests.
+// Server holds application dependencies and HTTP configuration. The auth and
+// observability locks protect their respective operations across requests.
 // Configure BaseURL, DemoURL, Secure, and trusted proxies before serving requests.
 type Server struct {
-	Store          *store.Store
-	Hub            *events.Hub
-	Metrics        *metrics.Metrics
-	BaseURL        string
-	DemoURL        string
-	DemoControls   bool // Enabled by main only for the local development listener and origin.
-	Secure         bool
-	mu             sync.Mutex
-	attempts       map[string]attempt
-	trustedProxies []netip.Prefix
-	dummyHash      string
+	Store                *store.Store
+	Hub                  *events.Hub
+	Metrics              *metrics.Metrics
+	BaseURL              string
+	DemoURL              string
+	DemoControls         bool // Enabled by main only for the local development listener and origin.
+	GrafanaURL           string
+	ObservabilityCommand func(context.Context, string) error
+	Secure               bool
+	mu                   sync.Mutex
+	observabilityMu      sync.Mutex
+	attempts             map[string]attempt
+	trustedProxies       []netip.Prefix
+	dummyHash            string
 }
 
 // A distinct, unexported key type prevents accidental collisions with context
@@ -106,6 +109,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/dashboard", s.protect(s.dashboard))
 	if s.DemoControls {
 		mux.HandleFunc("POST /api/demo/{action}", s.protect(s.controlDemo))
+		if s.ObservabilityCommand != nil {
+			mux.HandleFunc("POST "+observabilityPath, s.protect(s.controlObservability))
+		}
 	}
 	mux.HandleFunc("POST /api/monitors", s.protect(s.createMonitor))
 	mux.HandleFunc("PATCH /api/monitors/{id}", s.protect(s.changeMonitor))
@@ -147,7 +153,11 @@ func (s *Server) Handler() http.Handler {
 		// deadlines and cancellation handling, so this overall deadline must not
 		// end the stream.
 		if !strings.HasSuffix(r.URL.Path, "/events") {
-			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+			timeout := 10 * time.Second
+			if r.Method == http.MethodPost && r.URL.Path == observabilityPath && s.observabilityAvailable(r) {
+				timeout = observabilityTimeout
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), timeout)
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
@@ -446,7 +456,11 @@ func (s *Server) snapshot(w http.ResponseWriter, r *http.Request, a store.Accoun
 	} else {
 		demo = s.DemoURL
 	}
-	respond(w, 200, map[string]any{"account": a, "monitors": monitors, "incidents": incidents, "demo_url": demo, "demo_controls": !public && s.DemoControls, "now": time.Now().UTC()})
+	data := map[string]any{"account": a, "monitors": monitors, "incidents": incidents, "demo_url": demo, "demo_controls": !public && s.DemoControls, "now": time.Now().UTC()}
+	if !public && s.observabilityAvailable(r) {
+		data["grafana_url"] = s.GrafanaURL
+	}
+	respond(w, 200, data)
 }
 
 // dashboard sends the authenticated workspace’s private snapshot.

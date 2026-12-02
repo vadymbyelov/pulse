@@ -64,6 +64,7 @@ const state = {
   reconnectTimer: null,
   reconnectDelay: 1000,
   demoCommandPending: false,
+  observabilityCommand: null,
 };
 // Public pages are selected by their URL, so they can work without signing in.
 // The server still verifies that this slug exists and is currently published.
@@ -378,6 +379,7 @@ function authPage() {
 function shell() {
   const a = state.data.account;
   const demoFocus = document.activeElement?.dataset?.demoCommand;
+  const observabilityFocus = document.activeElement?.dataset?.observabilityCommand;
   root.innerHTML = `<div class="shell"><aside class="sidebar">${logo}<div class="workspace">WORKSPACE<strong>${esc(a.name)}</strong></div><nav class="nav" aria-label="Main navigation">${[
     ["monitors", "Overview"],
     ["incidents", "Incidents"],
@@ -392,6 +394,7 @@ function shell() {
     )}</nav><div class="sidebar-bottom"><span class="dot"></span> Single-location monitoring<br>${esc(a.email)}<button data-action="logout">Sign out</button></div></aside><main class="main"><div class="topbar"><span>Workspace / ${esc({ monitors: "Overview", incidents: "Incidents", status: "Status page" }[state.view])}</span>${connectionIndicator()}</div><div id="content"></div></main></div>`;
   renderContent();
   if (demoFocus) document.querySelector(`[data-demo-command="${demoFocus}"]`)?.focus();
+  if (observabilityFocus) document.querySelector(`[data-observability-command="${observabilityFocus}"]`)?.focus();
   state.freshness = freshnessKey();
 }
 /**
@@ -530,6 +533,30 @@ async function runDemoCommand(command) {
   }
 }
 
+function observabilityControls() {
+  if (!state.data.grafana_url) return "";
+  const pending = state.observabilityCommand ? ' aria-disabled="true"' : "";
+  return `<section class="panel" aria-labelledby="observability-heading"><div class="panel-head"><h2 id="observability-heading">Grafana and Prometheus</h2></div><div class="card-body"><a class="status-link" href="${esc(state.data.grafana_url)}" target="_blank" rel="noopener">Open Grafana dashboard ↗</a><div class="actions"><button data-observability-command="start"${pending}>${state.observabilityCommand === "start" ? "Starting…" : "Start"}</button><button data-observability-command="stop"${pending}>${state.observabilityCommand === "stop" ? "Stopping…" : "Stop"}</button></div></div></section>`;
+}
+
+async function runObservabilityCommand(action) {
+  if (!state.data?.grafana_url || state.observabilityCommand) return;
+  const accountID = state.data.account.id;
+  state.observabilityCommand = action;
+  shell();
+  try {
+    await api("/api/demo/observability", "POST", { action });
+    if (state.data?.account.id === accountID) {
+      toast(action === "start" ? "Grafana and Prometheus started." : "Grafana and Prometheus stopped.");
+    }
+  } catch (error) {
+    if (state.data?.account.id === accountID) toast(error.message);
+  } finally {
+    state.observabilityCommand = null;
+    if (state.data && state.view === "status" && !state.selected) shell();
+  }
+}
+
 /**
  * Choose and render the current private workspace view.
  *
@@ -569,7 +596,8 @@ function renderContent() {
         "Your public status page",
         "Keep your customers informed with a page they can trust.",
       ) +
-      `<section class="panel"><div class="panel-head"><h2>${esc(a.name)} status</h2><span class="badge ${a.published ? "up" : ""}">${a.published ? "Published" : "Unpublished"}</span></div><div class="card-body"><h3>One link. A shared view of reliability.</h3><p class="subtitle">Visitors see public monitor names, service health, uptime, and incidents. URLs and private diagnostics stay in your workspace.</p><a class="status-link" href="/status/${esc(a.slug)}" target="_blank" rel="noopener">${esc(location.origin)}/status/${esc(a.slug)} ↗</a><div class="actions"><button class="primary" data-action="publish">${a.published ? "Unpublish page" : "Publish status page"}</button><button data-action="copy">Copy link</button></div><p class="note">${state.data.monitors.filter((m) => m.public).length} monitors are visible on this page. Manage each monitor’s visibility in its detail view.</p></div></section>`;
+      `<section class="panel"><div class="panel-head"><h2>${esc(a.name)} status</h2><span class="badge ${a.published ? "up" : ""}">${a.published ? "Published" : "Unpublished"}</span></div><div class="card-body"><h3>One link. A shared view of reliability.</h3><p class="subtitle">Visitors see public monitor names, service health, uptime, and incidents. URLs and private diagnostics stay in your workspace.</p><a class="status-link" href="/status/${esc(a.slug)}" target="_blank" rel="noopener">${esc(location.origin)}/status/${esc(a.slug)} ↗</a><div class="actions"><button class="primary" data-action="publish">${a.published ? "Unpublish page" : "Publish status page"}</button><button data-action="copy">Copy link</button></div><p class="note">${state.data.monitors.filter((m) => m.public).length} monitors are visible on this page. Manage each monitor’s visibility in its detail view.</p></div></section>` +
+      observabilityControls();
   }
 }
 /**
@@ -891,6 +919,11 @@ root.addEventListener("click", async (event) => {
   const command = button.dataset.demoCommand;
   if (command === "fail" || command === "recover") {
     if (!button.disabled) await runDemoCommand(command);
+    return;
+  }
+  const observabilityCommand = button.dataset.observabilityCommand;
+  if (observabilityCommand === "start" || observabilityCommand === "stop") {
+    await runObservabilityCommand(observabilityCommand);
     return;
   }
   const action = button.dataset.action;

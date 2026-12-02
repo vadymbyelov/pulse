@@ -97,3 +97,16 @@ class ObservabilitySetupTests(unittest.TestCase):
         self.assertEqual(command[command.index('--env-file') + 1], str(self.env_file))
         self.assertEqual(command[-2:], ['config', '--quiet'])
         self.assertTrue(caller_env.keys().isdisjoint(run.call_args.kwargs['env']))
+
+    def test_up_transfers_configs_and_recreates_only_the_service_with_changed_config(self):
+        observability.setup(WORKSPACE_SLUG, METRICS_TARGET)
+        with patch.object(observability.subprocess, 'run') as run:
+            observability.compose('up')
+            first = run.call_args.kwargs['env']
+            observability.setup(WORKSPACE_SLUG, 'host.docker.internal:9200')
+            observability.compose('up')
+            second = run.call_args.kwargs['env']
+        self.assertIn('host.docker.internal:9200', second['PULSE_OBS_PROMETHEUS_TARGETS'])
+        self.assertIn('$PULSE_GRAFANA_DB_PASSWORD', second['PULSE_OBS_GRAFANA_DATASOURCES'])
+        self.assertNotEqual(first['PULSE_OBS_PROMETHEUS_REVISION'], second['PULSE_OBS_PROMETHEUS_REVISION'])
+        self.assertEqual(first['PULSE_OBS_GRAFANA_REVISION'], second['PULSE_OBS_GRAFANA_REVISION'])

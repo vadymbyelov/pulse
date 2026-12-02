@@ -5,15 +5,15 @@ services:
     image: prom/prometheus:v3.16.0
     ports:
       - "127.0.0.1:${PULSE_PROMETHEUS_PORT:-9090}:9090"
+    labels:
+      pulse.observability.config: ${PULSE_OBS_PROMETHEUS_REVISION:-}
     volumes:
       - prometheus-data:/prometheus
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - type: bind
-        source: ../.local/observability/discovery
-        target: /etc/prometheus/discovery
-        read_only: true
-        bind:
-          create_host_path: false
+    configs:
+      - source: prometheus_config
+        target: /etc/prometheus/prometheus.yml
+      - source: prometheus_targets
+        target: /etc/prometheus/pulse-targets.json
 
   grafana:
     image: grafana/grafana:13.3.2
@@ -25,10 +25,17 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       PULSE_GRAFANA_DB_PASSWORD: ${PULSE_GRAFANA_DB_PASSWORD:?Set the local Grafana database password}
+    labels:
+      pulse.observability.config: ${PULSE_OBS_GRAFANA_REVISION:-}
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    configs:
+      - source: grafana_datasources
+        target: /etc/grafana/provisioning/datasources/pulse.yaml
+      - source: grafana_provider
+        target: /etc/grafana/provisioning/dashboards/pulse.yaml
+      - source: grafana_dashboard
+        target: /etc/grafana/pulse-dashboards/pulse-incidents.json
     networks:
       - default
       - pulse-postgres
@@ -37,6 +44,20 @@ networks:
   pulse-postgres:
     external: true
     name: ${PULSE_POSTGRES_NETWORK:-taurus-docker_default}
+
+# Environment-backed configs travel through the Docker API. File-backed
+# configs would bind-mount paths that the Colima VM cannot necessarily see.
+configs:
+  prometheus_config:
+    environment: PULSE_OBS_PROMETHEUS_CONFIG
+  prometheus_targets:
+    environment: PULSE_OBS_PROMETHEUS_TARGETS
+  grafana_datasources:
+    environment: PULSE_OBS_GRAFANA_DATASOURCES
+  grafana_provider:
+    environment: PULSE_OBS_GRAFANA_PROVIDER
+  grafana_dashboard:
+    environment: PULSE_OBS_GRAFANA_DASHBOARD
 
 volumes:
   prometheus-data:

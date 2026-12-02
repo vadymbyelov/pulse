@@ -11,13 +11,18 @@ package main
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"flag"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -122,6 +127,11 @@ func run() error {
 	h := events.New()
 	m := metrics.New()
 	app := server.New(s, h, m, base, demo)
+	if os.Getenv("PULSE_OBSERVABILITY_CONTROLS") == "1" {
+		if err := configureObservability(app); err != nil {
+			return err
+		}
+	}
 	// Trust forwarding headers only from these explicitly configured proxy IPs/CIDRs.
 	// For a local HTTPS proxy, for example, set PULSE_TRUSTED_PROXIES=127.0.0.1,::1.
 	// The proxy must append the real peer address or replace X-Forwarded-For itself.
@@ -196,6 +206,37 @@ func workspaceHandler(app *server.Server, listenerIP net.IP, originHost string) 
 	app.DemoControls = app.DemoURL != "" && listenerIP.IsLoopback() &&
 		(strings.EqualFold(originHost, "localhost") || net.ParseIP(originHost).IsLoopback())
 	return app.Handler()
+}
+
+func configureObservability(app *server.Server) error {
+	port, err := strconv.ParseUint(env("PULSE_GRAFANA_PORT", "3000"), 10, 16)
+	if err != nil || port == 0 {
+		return errorText("PULSE_GRAFANA_PORT must be a valid TCP port")
+	}
+	script, err := filepath.Abs("scripts/observability.py")
+	if err != nil {
+		return err
+	}
+	app.GrafanaURL = "http://127.0.0.1:" + strconv.FormatUint(port, 10) + "/d/pulse-incidents/pulse-incidents"
+	app.ObservabilityCommand = func(ctx context.Context, action string) error {
+		cmd := exec.CommandContext(ctx, "python3", "-B", script, action)
+		// Docker Compose runs as a child of the Python launcher. Cancel the
+		// entire command so a timed-out request does not leave it running.
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error {
+			err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			if errors.Is(err, syscall.ESRCH) {
+				return os.ErrProcessDone
+			}
+			return err
+		}
+		cmd.Env = slices.DeleteFunc(cmd.Environ(), func(entry string) bool {
+			key, _, _ := strings.Cut(entry, "=")
+			return key == "DATABASE_URL" || key == "PULSE_TEST_DATABASE_URL" || key == "PULSE_METRICS_TOKEN"
+		})
+		return cmd.Run()
+	}
+	return nil
 }
 
 // errorText is a named string type that implements error below. A named Go

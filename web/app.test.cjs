@@ -712,3 +712,34 @@ test("incident demo controls survive a live redraw and allow restoring a paused 
   assert.deepEqual(commands, ["/api/demo/fail", "/api/demo/recover"]);
   assert.match(b.element("toast").textContent, /HTTP 200/);
 });
+
+test("private Status page links to Grafana and serializes start and stop", async () => {
+  const b = await browser();
+  const response = deferred();
+  const grafana = "http://127.0.0.1:3000/d/pulse-incidents/pulse-incidents";
+  b.context.fixture = {...snapshot("owner", []), grafana_url: grafana};
+  const commands = [];
+  b.context.request = async (url, method, data) => {
+    assert.equal(url, "/api/demo/observability");
+    assert.equal(method, "POST");
+    commands.push(data.action);
+    await response.promise;
+  };
+  b.run('state.data = fixture; state.view = "status"; api = request; shell()');
+  assert.ok(b.element("content").innerHTML.includes(`href="${grafana}"`));
+  assert.match(b.element("content").innerHTML, /Open Grafana dashboard/);
+  const starting = b.click({observabilityCommand: "start"});
+  b.run("shell()");
+  assert.match(b.element("content").innerHTML, /Starting…/);
+  await b.click({observabilityCommand: "stop"});
+  assert.deepEqual(commands, ["start"]);
+  response.resolve();
+  await starting;
+  assert.match(b.element("toast").textContent, /started/);
+  await b.click({observabilityCommand: "stop"});
+  assert.deepEqual(commands, ["start", "stop"]);
+  assert.match(b.element("toast").textContent, /stopped/);
+
+  b.run('delete state.data.grafana_url; shell()');
+  assert.doesNotMatch(b.element("content").innerHTML, /Open Grafana dashboard/);
+});

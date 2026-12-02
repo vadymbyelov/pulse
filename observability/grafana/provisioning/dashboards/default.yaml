@@ -6,4 +6,4 @@ providers:
     disableDeletion: false
     allowUiUpdates: false
     options:
-      path: /var/lib/grafana/dashboards
+      path: /etc/grafana/pulse-dashboards

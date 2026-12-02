@@ -19,5 +19,6 @@ export GOCACHE="${GOCACHE:-$PWD/.local/go-build}"
 # The demo exception is enabled only for this development launcher. Running the
 # production binary directly leaves it disabled unless explicitly configured.
 export PULSE_DEMO_URL="${PULSE_DEMO_URL:-http://127.0.0.1:9091/health}"
+export PULSE_OBSERVABILITY_CONTROLS="${PULSE_OBSERVABILITY_CONTROLS:-1}"
 # Quoted "$@" preserves each argument exactly; exec avoids an extra wrapper shell.
 exec go run ./cmd/pulse "$@"

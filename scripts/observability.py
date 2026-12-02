@@ -2,6 +2,7 @@
 """Set up Pulse's local, workspace-scoped Grafana and Prometheus demo."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -71,7 +72,7 @@ def setup(slug, target):
     DISCOVERY.mkdir(mode=0o755, exist_ok=True)
     if DISCOVERY.is_symlink() or not DISCOVERY.is_dir():
         raise RuntimeError('The local Prometheus discovery path must be a directory.')
-    # Mount only this non-secret directory so Prometheus sees atomic file replacement.
+    # Keep target changes atomic on the host. Compose transfers the file on up.
     content = json.dumps([{'targets': [target]}]) + '\n'
     with tempfile.NamedTemporaryFile(mode='w', dir=DISCOVERY, delete=False) as stream:
         pending = Path(stream.name)
@@ -96,6 +97,21 @@ def compose(command):
         environment.pop(key, None)
     environment['DOCKER_CONFIG'] = str(TAURUS / '.local' / 'docker')
     environment['COLIMA_HOME'] = str(TAURUS / '.local' / 'colima')
+    if command in {'up', 'check'}:
+        configs = {
+            'PROMETHEUS': {'CONFIG': CONFIG / 'prometheus.yml', 'TARGETS': target_file},
+            'GRAFANA': {
+                'DATASOURCES': CONFIG / 'grafana/provisioning/datasources/pulse.yaml',
+                'PROVIDER': CONFIG / 'grafana/provisioning/dashboards/default.yaml',
+                'DASHBOARD': CONFIG / 'grafana/dashboards/pulse-incidents.json',
+            },
+        }
+        for service, files in configs.items():
+            contents = {key: path.read_text() for key, path in files.items()}
+            environment.update({f'PULSE_OBS_{service}_{key}': value for key, value in contents.items()})
+            # Compose hashes service labels to decide whether to recreate containers.
+            environment[f'PULSE_OBS_{service}_REVISION'] = hashlib.sha256(
+                json.dumps(contents, sort_keys=True).encode()).hexdigest()
     prefix = ['docker', '--context', 'colima-taurus', 'compose', '--project-directory', str(CONFIG),
               '--project-name', 'pulse-observability', '--env-file', str(ENV_FILE),
               '--file', str(CONFIG / 'compose.yaml')]

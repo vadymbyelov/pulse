@@ -5,7 +5,7 @@ same records through a view scoped to one workspace. Prometheus separately
 scrapes Pulse's existing process metrics. A short outage can appear in the
 incident history even when it falls between metric scrapes.
 
-## Start the stack
+## First-time setup and start
 
 Start the existing Taurus Colima PostgreSQL service, then run `make dev` and
 `make demo` from Pulse in separate terminals. The optional stack runs as a
@@ -37,8 +37,12 @@ Both container web ports bind to loopback. `PULSE_GRAFANA_PORT` and
 Grafana connects to `postgres:5432` on `taurus-docker_default`. Set
 `PULSE_POSTGRES_NETWORK` if your existing Taurus Compose network has a different name.
 Prometheus scrapes `host.docker.internal:9108`. If your Colima setup requires a
-different host alias or port, rerun setup with `--metrics-target HOST:PORT`.
+different host alias or port, rerun setup with `--metrics-target HOST:PORT`,
+then run `up` to apply the new configuration.
 Keep the Pulse metrics listener on loopback for this demo.
+
+Docker Compose transfers the configuration to the containers. The Colima VM can
+run the stack with its existing filesystem mounts.
 
 ## Verify the demo
 
@@ -51,6 +55,22 @@ Keep the Pulse metrics listener on loopback for this demo.
   table refreshes every five seconds and lists the latest 100 incidents,
   ongoing first. Its date range remains independent of the charts' time picker.
 
-Run `python3 -B scripts/observability.py status` to see the two containers, or
-`python3 -B scripts/observability.py down` to stop them. The stop command keeps
-their named volumes and leaves the existing PostgreSQL service running.
+## Status, stop, and restart
+
+After setup, the signed-in Pulse **Status page** has **Start**, **Stop**, and
+**Open Grafana dashboard** when Pulse was launched via `make dev` on loopback.
+The dashboard link uses port `3000` unless Pulse was started with a
+`PULSE_GRAFANA_PORT` override. To disable the browser controls, start Pulse with
+`PULSE_OBSERVABILITY_CONTROLS=0 make dev`.
+
+Run these commands from the Pulse directory:
+
+```sh
+python3 -B scripts/observability.py status  # Show both containers
+python3 -B scripts/observability.py down    # Stop Grafana and Prometheus
+python3 -B scripts/observability.py up      # Start them again
+```
+
+To restart the stack, run `down` followed by `up`. This keeps the named volumes
+and leaves Pulse and PostgreSQL running. Run `setup` again only when changing
+the workspace or the Prometheus target.
