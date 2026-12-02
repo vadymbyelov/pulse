@@ -47,7 +47,8 @@ run the stack with its existing filesystem mounts.
 ## Verify the demo
 
 - Open `http://127.0.0.1:9090/targets` and check that the `pulse` target is **Up**.
-- In Pulse's **Incidents** page, add or resume the Demo API monitor if needed.
+- On Pulse's **Incidents** page, expand **Demo service controls** below the
+  incident list and add or resume the Demo API monitor if needed.
   Select **Cause outage**. After a scheduled check opens the incident, verify
   that Grafana shows the same monitor, start time, and **Ongoing** status.
 - Select **Restore service**. After the recovery check, verify that the same

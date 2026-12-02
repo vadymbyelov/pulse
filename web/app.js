@@ -379,6 +379,9 @@ function authPage() {
 function shell() {
   const a = state.data.account;
   const demoFocus = document.activeElement?.dataset?.demoCommand;
+  const demoSummaryFocused = document.activeElement?.id === "demo-controls-summary";
+  // Live snapshots rebuild the page. Preserve the disclosure while it is visible.
+  const demoOpen = document.getElementById("demo-controls")?.open;
   const observabilityFocus = document.activeElement?.dataset?.observabilityCommand;
   root.innerHTML = `<div class="shell"><aside class="sidebar">${logo}<div class="workspace">WORKSPACE<strong>${esc(a.name)}</strong></div><nav class="nav" aria-label="Main navigation">${[
     ["monitors", "Overview"],
@@ -392,8 +395,9 @@ function shell() {
     .join(
       "",
     )}</nav><div class="sidebar-bottom"><span class="dot"></span> Single-location monitoring<br>${esc(a.email)}<button data-action="logout">Sign out</button></div></aside><main class="main"><div class="topbar"><span>Workspace / ${esc({ monitors: "Overview", incidents: "Incidents", status: "Status page" }[state.view])}</span>${connectionIndicator()}</div><div id="content"></div></main></div>`;
-  renderContent();
+  renderContent(demoOpen);
   if (demoFocus) document.querySelector(`[data-demo-command="${demoFocus}"]`)?.focus();
+  if (demoSummaryFocused) document.getElementById("demo-controls-summary")?.focus();
   if (observabilityFocus) document.querySelector(`[data-observability-command="${observabilityFocus}"]`)?.focus();
   state.freshness = freshnessKey();
 }
@@ -495,7 +499,7 @@ function incidents(items, limit = 100) {
  * Render the local demo controls and explain what the next scheduled check does.
  * @returns {string} A panel for local demo mode, or an empty string otherwise.
  */
-function demoControls() {
+function demoControls(open) {
   if (!state.data.demo_controls) return "";
   const monitors = state.data.monitors.filter((m) => m.url === state.data.demo_url);
   const active = monitors.some((m) => !m.paused);
@@ -505,7 +509,7 @@ function demoControls() {
     : monitors.length
       ? "Resume the demo monitor before testing an outage."
       : 'Add the demo monitor so Pulse can detect the outage. <button class="text-button" data-action="demo">Add demo monitor</button>';
-  return `<section class="panel" aria-labelledby="demo-controls-heading"><div class="panel-head"><h2 id="demo-controls-heading">Demo service controls</h2></div><div class="card-body"><p>Start the local sample with <code>make demo</code>. These controls affect the sample shared by local demo workspaces.</p><p>${setup}</p><div class="actions"><button class="danger" data-demo-command="fail"${active ? "" : " disabled"}${pending}>Cause outage</button><button data-demo-command="recover"${pending}>Restore service</button></div></div></section>`;
+  return `<details class="panel" id="demo-controls"${open ? " open" : ""}><summary class="panel-head" id="demo-controls-summary"><h2>Demo service controls</h2></summary><div class="card-body"><p>Start the local sample with <code>make demo</code>. These controls affect the sample shared by local demo workspaces.</p><p>${setup}</p><div class="actions"><button class="danger" data-demo-command="fail"${active ? "" : " disabled"}${pending}>Cause outage</button><button data-demo-command="recover"${pending}>Restore service</button></div></div></details>`;
 }
 
 /**
@@ -566,7 +570,7 @@ async function runObservabilityCommand(action) {
  *
  * @returns {void} Updates #content or delegates to the selected monitor detail view.
  */
-function renderContent() {
+function renderContent(demoOpen = false) {
   if (state.selected) {
     renderDetail();
     return;
@@ -584,11 +588,12 @@ function renderContent() {
       `<section class="panel"><div class="panel-head"><h2>Recent incidents</h2><button class="text-button" data-view="incidents">View all →</button></div>${incidents(state.data.incidents, 4)}</section><p class="note">Checks originate from this Pulse server. Uptime is sample-based; paused periods and missed checks are not counted as successes.</p>`;
   } else if (state.view === "incidents") {
     el.innerHTML =
-      demoControls() + heading(
+      heading(
         "Incident history",
         "From the first failed check to confirmed recovery.",
       ) +
-      `<section class="panel"><div class="panel-head"><h2>Latest incidents</h2><span>Most recent 100 · ongoing first</span></div>${incidents(state.data.incidents)}</section>`;
+      `<section class="panel"><div class="panel-head"><h2>Latest incidents</h2><span>Most recent 100 · ongoing first</span></div>${incidents(state.data.incidents)}</section>` +
+      demoControls(demoOpen);
   } else {
     const a = state.data.account;
     el.innerHTML =

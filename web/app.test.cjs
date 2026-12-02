@@ -695,9 +695,11 @@ test("incident demo controls survive a live redraw and allow restoring a paused 
     await response.promise;
   };
   b.run('state.data = fixture; state.view = "incidents"; api = request; shell()');
-  assert.match(b.element("content").innerHTML, /Demo service controls[\s\S]*Incident history/);
+  assert.match(b.element("content").innerHTML, /Incident history[\s\S]*Latest incidents[\s\S]*<details class="panel" id="demo-controls">/);
+  b.element("demo-controls").open = true;
   const failing = b.click({demoCommand: "fail"});
   b.run("shell()"); // A check update can rebuild the panel before the command returns.
+  assert.match(b.element("content").innerHTML, /<details class="panel" id="demo-controls" open>/);
   assert.match(b.element("content").innerHTML, /data-demo-command="recover" aria-disabled="true"/);
   await b.click({demoCommand: "recover"});
   assert.deepEqual(commands, ["/api/demo/fail"]);
@@ -711,6 +713,9 @@ test("incident demo controls survive a live redraw and allow restoring a paused 
   await b.click({demoCommand: "recover"});
   assert.deepEqual(commands, ["/api/demo/fail", "/api/demo/recover"]);
   assert.match(b.element("toast").textContent, /HTTP 200/);
+  b.element("demo-controls").open = false;
+  b.run("shell()");
+  assert.match(b.element("content").innerHTML, /<details class="panel" id="demo-controls">/);
 });
 
 test("private Status page links to Grafana and serializes start and stop", async () => {

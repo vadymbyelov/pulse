@@ -310,6 +310,17 @@ p {
   font-size: 12px;
   color: var(--muted);
 }
+#demo-controls-summary {
+  display: list-item;
+  list-style-position: inside;
+  cursor: pointer;
+}
+#demo-controls-summary h2 {
+  display: inline;
+}
+#demo-controls:not([open]) > summary {
+  border-bottom: 0;
+}
 /* Match the header and each monitor row to the same grid tracks. Narrower
  * breakpoints hide lower-priority columns consistently in both places. */
 .monitor-head,
