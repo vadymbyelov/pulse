@@ -1,0 +1,29 @@
+apiVersion: 1
+
+datasources:
+  - name: Pulse PostgreSQL
+    uid: pulse-db
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: pulse_grafana
+    secureJsonData:
+      password: $PULSE_GRAFANA_DB_PASSWORD
+    jsonData:
+      database: pulse
+      sslmode: disable
+      postgresVersion: 1800
+      maxOpenConns: 2
+      maxIdleConns: 1
+      maxIdleConnsAuto: false
+    editable: false
+
+  - name: Pulse Prometheus
+    uid: pulse-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      timeInterval: 5s
+    editable: false

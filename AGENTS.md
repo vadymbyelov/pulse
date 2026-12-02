@@ -46,3 +46,14 @@ No Git history or commit convention exists yet. Use concise, imperative commit s
 ## Security & Configuration
 
 Keep credentials out of source control. Validate monitor destinations against SSRF, including redirects. Expose only intended public status information; protect account data and authenticated operations.
+
+## Agent skills
+
+### Issue tracker
+
+Pulse tracks work in GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Pulse uses one glossary and one directory for architecture decisions.
+See `docs/agents/domain.md`.

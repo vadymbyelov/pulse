@@ -1,0 +1,113 @@
+{
+  "uid": "pulse-incidents",
+  "title": "Pulse Incidents",
+  "editable": false,
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Incidents",
+      "description": "Pulse's latest 100 incident records for the demo workspace, with ongoing incidents first. The dashboard time range applies only to the charts.",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 12 },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "pulse-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT monitor AS \"Monitor\", CASE WHEN resolved_at IS NULL THEN 'Ongoing' ELSE 'Resolved' END AS \"Status\", started_at AS \"Started\", resolved_at AS \"Recovered\", GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (date_trunc('milliseconds', COALESCE(resolved_at, statement_timestamp())) - date_trunc('milliseconds', started_at)))))::double precision AS \"Downtime\"\nFROM pulse_observability.incidents\nORDER BY (resolved_at IS NULL) DESC, started_at DESC, incident_id DESC\nLIMIT 100"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Started" },
+            "properties": [{ "id": "unit", "value": "dateTimeAsIso" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Recovered" },
+            "properties": [{ "id": "unit", "value": "dateTimeAsIso" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Downtime" },
+            "properties": [{ "id": "unit", "value": "s" }]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Failed-check rate",
+      "description": "Percentage of check attempts that failed across the Pulse instance.",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pulse-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "Failed checks",
+          "expr": "100 * sum(rate(pulse_check_failures_total{job=\"pulse\"}[$__rate_interval])) / (sum(rate(pulse_checks_total{job=\"pulse\"}[$__rate_interval])) > 0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Check latency (p95)",
+      "description": "Estimated 95th-percentile duration of check attempts across the Pulse instance.",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "pulse-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "editorMode": "code",
+          "range": true,
+          "instant": false,
+          "legendFormat": "p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(pulse_check_duration_seconds_bucket{job=\"pulse\"}[$__rate_interval])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

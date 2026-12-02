@@ -1,0 +1,43 @@
+name: pulse-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    ports:
+      - "127.0.0.1:${PULSE_PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - prometheus-data:/prometheus
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - type: bind
+        source: ../.local/observability/discovery
+        target: /etc/prometheus/discovery
+        read_only: true
+        bind:
+          create_host_path: false
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    ports:
+      - "127.0.0.1:${PULSE_GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${PULSE_GRAFANA_ADMIN_PASSWORD:?Set a local Grafana admin password}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      PULSE_GRAFANA_DB_PASSWORD: ${PULSE_GRAFANA_DB_PASSWORD:?Set the local Grafana database password}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - default
+      - pulse-postgres
+
+networks:
+  pulse-postgres:
+    external: true
+    name: ${PULSE_POSTGRES_NETWORK:-taurus-docker_default}
+
+volumes:
+  prometheus-data:
+  grafana-data:

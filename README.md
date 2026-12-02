@@ -14,6 +14,11 @@ The demo should make a sample HTTP service fail, detect the outage, open an
 incident, update the public status page, and record recovery when the service
 returns. Keep the dashboard and its database running throughout the demo.
 
+## Grafana and Prometheus demo
+
+The optional [local observability stack](observability/README.md) mirrors Pulse's
+latest incidents in Grafana and charts check failures and latency from Prometheus.
+
 ## Local PostgreSQL
 
 Use the existing PostgreSQL instance managed by

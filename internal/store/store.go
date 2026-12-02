@@ -548,7 +548,7 @@ func (s *Store) Record(ctx context.Context, m Monitor, r checker.Result) error {
 // Open incidents sort first; within each group the newest starts come first.
 // This bounded response is a history view, not a lifetime incident count.
 func (s *Store) Incidents(ctx context.Context, account string, public bool) ([]Incident, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT i.id::text,m.id::text,m.name,i.started_at,i.resolved_at,i.cause FROM incidents i JOIN monitors m ON m.id=i.monitor_id WHERE m.account_id=$1 AND (NOT $2 OR m.public) ORDER BY (i.resolved_at IS NULL) DESC,i.started_at DESC LIMIT 100`, account, public)
+	rows, err := s.Pool.Query(ctx, `SELECT i.id::text,m.id::text,m.name,i.started_at,i.resolved_at,i.cause FROM incidents i JOIN monitors m ON m.id=i.monitor_id WHERE m.account_id=$1 AND (NOT $2 OR m.public) ORDER BY (i.resolved_at IS NULL) DESC,i.started_at DESC,i.id DESC LIMIT 100`, account, public)
 	if err != nil {
 		return nil, err
 	}
