@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- The shared HTML shell contains no account-specific data. app.js chooses
+     the authenticated workspace or public status view and fetches its data.
+     lang, viewport, and live-region attributes support accessible rendering. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111c2f" />
+    <title>Pulse · Service monitoring</title>
+    <link rel="stylesheet" href="/assets/style.css" />
+    <!-- defer runs the script after HTML parsing, so #app and #toast exist. -->
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body>
+    <!-- app.js replaces this loading state; the root itself stays in the DOM. -->
+    <div id="app"><div class="loading">Connecting to Pulse…</div></div>
+    <!-- A polite live region announces notifications without moving focus.
+         Keep it outside #app so page redraws do not destroy an active toast. -->
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

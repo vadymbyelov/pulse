@@ -1,0 +1,12 @@
+# Keep credentials, local runtime state, generated executables, and private dumps
+# out of version control. Source files and dependency checksums remain tracked.
+.local/
+.env
+/.idea/
+/output/
+/bin/pulse
+/bin/demo
+/backups/
+/processes
+*.log
+.DS_Store

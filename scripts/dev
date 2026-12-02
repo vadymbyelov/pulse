@@ -1,0 +1,23 @@
+#!/bin/sh
+# Development launcher, comparable to a tiny Gradle run wrapper.
+# Parameters: optional Pulse CLI flags, forwarded unchanged with "$@".
+# Result: this shell process is replaced by `go run`; its exit status is returned.
+# Side effects: reads private local configuration and uses a local Go build cache.
+# Do not source this file: it changes directory and eventually replaces the shell.
+# -e stops on a failing command; -u rejects an accidentally unset variable.
+set -eu
+cd "$(dirname "$0")/.."
+if [ -f .local/dev.env ]; then
+  # Auto-export assignments from our own generated configuration file so the
+  # child Go process receives DATABASE_URL. Keep this file private and trusted.
+  set -a
+  . .local/dev.env
+  set +a
+fi
+# ${NAME:-default} keeps a nonempty caller override and otherwise uses the default.
+export GOCACHE="${GOCACHE:-$PWD/.local/go-build}"
+# The demo exception is enabled only for this development launcher. Running the
+# production binary directly leaves it disabled unless explicitly configured.
+export PULSE_DEMO_URL="${PULSE_DEMO_URL:-http://127.0.0.1:9091/health}"
+# Quoted "$@" preserves each argument exactly; exec avoids an extra wrapper shell.
+exec go run ./cmd/pulse "$@"
